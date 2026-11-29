@@ -10,10 +10,8 @@ export function parseChatAction(value: unknown): ChatAction | null {
   if (!value || typeof value !== 'object') return null
   const record = value as Record<string, unknown>
   if (record.type === 'navigate') {
-    const page = record.page
-    if (typeof page === 'string' && validChatPages.includes(page as AdminPage)) {
-      return { type: 'navigate', page: page as AdminPage }
-    }
+    const page = validChatPages.find((candidate) => candidate === record.page)
+    if (page) return { type: 'navigate', page }
     return null
   }
   if (record.type === 'filter') {
