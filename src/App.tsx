@@ -1,7 +1,9 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import type { Session } from '@supabase/supabase-js'
 import { LoaderCircle } from 'lucide-react'
 import { AdminLayout } from './components/AdminLayout'
+import { ChatWidget } from './components/ChatWidget'
+import { parseChatAction, type ChatAction } from './lib/chatActions'
 import { Login } from './components/Login'
 import { MfaScreen } from './components/MfaScreen'
 import { ToastProvider } from './components/Toast'
@@ -37,6 +39,36 @@ function Dashboard() {
     setPage(next)
     if (next === 'products') setBrandFilterId(null)
   }
+
+  const applyChatActionRef = useRef<(action: ChatAction) => void>(() => {})
+  applyChatActionRef.current = (action) => {
+    if (action.type === 'navigate') {
+      navigate(action.page)
+      return
+    }
+    const requested = action.brandName?.trim().toLowerCase()
+    const brand = requested
+      ? brands.find((item) => item.name.toLowerCase() === requested)
+      : null
+    if (requested && !brand) {
+      notify(`No encontré la marca "${action.brandName}".`, 'error')
+      return
+    }
+    setPage('products')
+    setBrandFilterId(brand?.id ?? null)
+  }
+
+  useEffect(() => {
+    function handleMessage(event: MessageEvent) {
+      if (event.origin !== window.location.origin) return
+      const data = event.data as { type?: unknown; action?: unknown } | null
+      if (!data || data.type !== 'dlu-chat-action') return
+      const action = parseChatAction(data.action)
+      if (action) applyChatActionRef.current(action)
+    }
+    window.addEventListener('message', handleMessage)
+    return () => window.removeEventListener('message', handleMessage)
+  }, [])
 
   useEffect(() => {
     if (!supabase) {
@@ -167,53 +199,69 @@ function Dashboard() {
   }
 
   return (
-    <AdminLayout
-      email={email}
-      active={page}
-      onNavigate={navigate}
-      onLogout={() => void client.auth.signOut()}
-    >
-      {loadingData ? (
-        <div className="grid place-items-center py-20">
-          <LoaderCircle className="animate-spin text-blue" size={28} />
-        </div>
-      ) : (
-        <>
-          {page === 'products' && (
-            <ProductsPage
-              products={products}
-              brands={brands}
-              categories={categories}
-              brandFilter={brandFilterId ? { id: brandFilterId, name: selectedBrand?.name ?? 'Marca' } : null}
-              onClearBrandFilter={() => setBrandFilterId(null)}
-              onRefresh={refresh}
-            />
-          )}
-          {page === 'brands' && (
-            <BrandsPage
-              brands={brands}
-              onViewProducts={(brand) => {
-                setBrandFilterId(brand.id)
-                setPage('products')
-              }}
-              onRefresh={refresh}
-            />
-          )}
-          {page === 'categories' && <CategoriesPage categories={categories} onRefresh={refresh} />}
-          {page === 'import' && (
-            <ImportPage brands={brands} categories={categories} onRefresh={refresh} />
-          )}
-          {page === 'audit' && <AuditPage />}
-        </>
-      )}
-    </AdminLayout>
+    <>
+      <AdminLayout
+        email={email}
+        active={page}
+        onNavigate={navigate}
+        onLogout={() => void client.auth.signOut()}
+      >
+        {loadingData ? (
+          <div className="grid place-items-center py-20">
+            <LoaderCircle className="animate-spin text-blue" size={28} />
+          </div>
+        ) : (
+          <>
+            {page === 'products' && (
+              <ProductsPage
+                products={products}
+                brands={brands}
+                categories={categories}
+                brandFilter={brandFilterId ? { id: brandFilterId, name: selectedBrand?.name ?? 'Marca' } : null}
+                onClearBrandFilter={() => setBrandFilterId(null)}
+                onRefresh={refresh}
+              />
+            )}
+            {page === 'brands' && (
+              <BrandsPage
+                brands={brands}
+                onViewProducts={(brand) => {
+                  setBrandFilterId(brand.id)
+                  setPage('products')
+                }}
+                onRefresh={refresh}
+              />
+            )}
+            {page === 'categories' && <CategoriesPage categories={categories} onRefresh={refresh} />}
+            {page === 'import' && (
+              <ImportPage brands={brands} categories={categories} onRefresh={refresh} />
+            )}
+            {page === 'audit' && <AuditPage />}
+          </>
+        )}
+      </AdminLayout>
+      <ChatWidget onAction={(action) => applyChatActionRef.current(action)} />
+    </>
   )
 }
 
+const conversationIdPattern = /^conv_[A-Za-z0-9_-]{1,120}$/
+
+function ChatPopout() {
+  const params = new URLSearchParams(window.location.search)
+  const requestedConversation = params.get('conv')
+  const initialConversationId =
+    requestedConversation && conversationIdPattern.test(requestedConversation)
+      ? requestedConversation
+      : null
+  return <ChatWidget popout initialConversationId={initialConversationId} />
+}
+
 export default function App() {
+  const isPopout = new URLSearchParams(window.location.search).get('chat') === 'popout'
   return (
     <ToastProvider>
-      <Dashboard />
+      {isPopout ? <ChatPopout /> : <Dashboard />}
     </ToastProvider>
   )
 }

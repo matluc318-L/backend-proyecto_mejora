@@ -124,6 +124,23 @@ y colocar la URL, la anon key y `VITE_REQUIRE_MFA` del proyecto nuevo en el `.en
 
 Se aceptan encabezados con mayúsculas, acentos, espacios o guiones bajos. El botón **Descargar plantilla** genera un archivo de ejemplo.
 
+### Asistente flotante (Microsoft Foundry)
+
+La burbuja con la nubecita «Pregúntame lo que quieras» aparece en la esquina inferior izquierda del panel (después de iniciar sesión) y abre el chat al hacer clic. No hay respuestas predeterminadas: cada mensaje se envía a tu agente de Foundry.
+
+El chat llama a la función de Supabase `foundry-chat`, que usa la API Responses de Foundry con `agent_reference`. La API key nunca se envía al navegador.
+
+```bash
+supabase functions deploy foundry-chat
+supabase secrets set FOUNDRY_PROJECT_ENDPOINT=https://TU-RECURSO.services.ai.azure.com/api/projects/TU-PROYECTO
+supabase secrets set FOUNDRY_AGENT_NAME=nombre-de-tu-agente
+supabase secrets set FOUNDRY_API_KEY=tu-api-key
+```
+
+En vez de `FOUNDRY_API_KEY` también puedes usar `FOUNDRY_ACCESS_TOKEN`, o las credenciales de Entra ID `FOUNDRY_TENANT_ID`, `FOUNDRY_CLIENT_ID` y `FOUNDRY_CLIENT_SECRET` (scope `https://ai.azure.com/.default`). Opcionales: `FOUNDRY_AGENT_VERSION` para fijar una versión y `FOUNDRY_USE_AGENT_ENDPOINT=true` para usar siempre la ruta `/agents/<nombre>/endpoint/protocols/openai/responses` (la función ya cambia automáticamente a esa ruta si Foundry lo pide). `ALLOWED_ORIGINS` debe incluir el origen del panel.
+
+Si prefieres usar otro backend, pon su URL en `VITE_CHAT_API_URL`: debe aceptar `POST` con `{ "message": "...", "conversationId": "..." }` y devolver `{ "reply": "...", "conversationId": "..." }`. Sin `VITE_CHAT_API_URL`, se usa la función de Supabase automáticamente.
+
 ## Scripts
 
 ```bash

@@ -18,6 +18,25 @@ export default {
         surface: '#ffffff',
         'surface-2': '#f3f6fb',
       },
+      keyframes: {
+        float: {
+          '0%, 100%': { transform: 'translateY(0)' },
+          '50%': { transform: 'translateY(-5px)' },
+        },
+        'bubble-pulse': {
+          '0%': { transform: 'scale(1)', opacity: '0.55' },
+          '70%, 100%': { transform: 'scale(1.5)', opacity: '0' },
+        },
+        'chat-in': {
+          '0%': { opacity: '0', transform: 'translateY(12px) scale(0.97)' },
+          '100%': { opacity: '1', transform: 'translateY(0) scale(1)' },
+        },
+      },
+      animation: {
+        float: 'float 3s ease-in-out infinite',
+        'bubble-pulse': 'bubble-pulse 2.6s ease-out infinite',
+        'chat-in': 'chat-in 220ms ease-out',
+      },
     },
   },
   plugins: [],
